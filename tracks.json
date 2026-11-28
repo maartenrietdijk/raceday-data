@@ -3112,7 +3112,8 @@
           ],
           "turnLabels": [],
           "hasTimingSectors": false
-        }
+        },
+        "elevationChange": "30 m"
       }
     },
     {
@@ -19838,7 +19839,8 @@
         },
         "timeZoneIdentifier": "Europe/Paris",
         "firstFormula1GrandPrix": "1991",
-        "lapRecordCategory": "F1"
+        "lapRecordCategory": "F1",
+        "elevationChange": "19 m"
       },
       "id": "magny-cours"
     },
@@ -23936,7 +23938,8 @@
           ],
           "hasTimingSectors": false
         },
-        "lapRecordCategory": "MotoGP"
+        "lapRecordCategory": "MotoGP",
+        "elevationChange": "12 m"
       },
       "nascarEuroProfile": {
         "length": "4,005 km",
@@ -24379,7 +24382,8 @@
           ],
           "turnLabels": [],
           "hasTimingSectors": false
-        }
+        },
+        "elevationChange": "12 m"
       }
     },
     {
@@ -29517,7 +29521,8 @@
           ],
           "turnLabels": [],
           "hasTimingSectors": false
-        }
+        },
+        "elevationChange": "10 m"
       }
     },
     {
@@ -46229,7 +46234,8 @@
             ]
           ],
           "hasTimingSectors": false
-        }
+        },
+        "elevationChange": "23 m"
       }
     },
     {
@@ -82372,6 +82378,36 @@
       "value": "65 m",
       "source": "https://www.redbullring.com/en/events-tickets/moto-gp/motogp-circuit/",
       "method": "Circuit operator publishes highest-to-lowest relief for MotoGP layout."
+    },
+    "autodromo-di-vallelunga": {
+      "value": "30 m",
+      "source": "https://51gt3.com/en/track/autodromo-vallelunga-piero-taruffi",
+      "method": "Published secondary circuit specification; 4.085 km layout.",
+      "checkedOn": "2026-11-28"
+    },
+    "magny-cours": {
+      "value": "19 m",
+      "source": "https://51gt3.com/en/track/circuit-de-nevers-magny-cours",
+      "method": "Published secondary circuit specification; 4.411 km Grand Prix layout.",
+      "checkedOn": "2026-11-28"
+    },
+    "circuit-ricardo-tormo": {
+      "value": "12 m",
+      "source": "https://51gt3.com/en/track/circuit-ricardo-tormo",
+      "method": "Secondary circuit database; 4.005 km Ricardo Tormo layout, corroborated by trackdaytickets.com/tracks/valencia.",
+      "checkedOn": "2026-11-28"
+    },
+    "dubai-autodrome": {
+      "value": "10 m",
+      "source": "https://51gt3.com/en/track/dubai-autodrome-grand-prix-course",
+      "method": "Published secondary circuit specification; 5.390 km Grand Prix layout, not the shorter International course.",
+      "checkedOn": "2026-11-28"
+    },
+    "motorsport-arena-oschersleben": {
+      "value": "23 m",
+      "source": "https://www.motorsportarena.com/Die-Arena/Ueber-uns/Rennstrecke/Eckdaten-zur-Rennstrecke.html",
+      "method": "Circuit operator publishes 23 m for both full A-course first-corner options.",
+      "checkedOn": "2026-11-28"
     }
   },
   "supercarsMapSources": {
