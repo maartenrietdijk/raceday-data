@@ -34,64 +34,8 @@
           "height": 281.93,
           "points": [
             [
-              261.75,
-              160.5
-            ],
-            [
-              264.62,
-              165.38
-            ],
-            [
-              267.08,
-              168.26
-            ],
-            [
-              300.37,
-              199.19
-            ],
-            [
-              302.81,
-              202.08
-            ],
-            [
-              305.57,
-              207.03
-            ],
-            [
-              306.94,
-              210.55
-            ],
-            [
-              308.41,
-              217.96
-            ],
-            [
-              310.2,
-              250.1
-            ],
-            [
-              309.93,
-              251.93
-            ],
-            [
-              309.02,
-              253.53
-            ],
-            [
-              306.0,
-              255.64
-            ],
-            [
-              304.17,
-              255.93
-            ],
-            [
-              302.38,
-              255.59
-            ],
-            [
-              299.56,
-              253.21
+              261.7488,
+              203.0033
             ],
             [
               211.83,
@@ -156,6 +100,10 @@
             [
               69.34,
               72.49
+            ],
+            [
+              50.4575,
+              73.6494
             ],
             [
               33.51,
@@ -254,6 +202,10 @@
               112.62
             ],
             [
+              296.3944,
+              112.2215
+            ],
+            [
               277.24,
               109.96
             ],
@@ -280,14 +232,78 @@
             [
               261.75,
               160.5
+            ],
+            [
+              264.62,
+              165.38
+            ],
+            [
+              267.08,
+              168.26
+            ],
+            [
+              300.37,
+              199.19
+            ],
+            [
+              302.81,
+              202.08
+            ],
+            [
+              305.57,
+              207.03
+            ],
+            [
+              306.94,
+              210.55
+            ],
+            [
+              308.41,
+              217.96
+            ],
+            [
+              310.2,
+              250.1
+            ],
+            [
+              309.93,
+              251.93
+            ],
+            [
+              309.02,
+              253.53
+            ],
+            [
+              306.0,
+              255.64
+            ],
+            [
+              304.17,
+              255.93
+            ],
+            [
+              302.38,
+              255.59
+            ],
+            [
+              299.56,
+              253.21
+            ],
+            [
+              261.7488,
+              203.0033
             ]
           ],
           "sectorEnds": [
-            22,
-            41
+            17,
+            42
           ],
           "turnLabels": [],
-          "hasTimingSectors": false
+          "hasTimingSectors": true,
+          "timingSectorEnds": [
+            17,
+            42
+          ]
         },
         "elevationChange": "15.2 m",
         "lapRecordCategory": "Supercars Gen3"
@@ -60245,6 +60261,10 @@
               54.95
             ],
             [
+              265.7597,
+              54.9612
+            ],
+            [
               260.32,
               54.97
             ],
@@ -60283,6 +60303,10 @@
             [
               58.04,
               39.31
+            ],
+            [
+              46.2592,
+              42.7281
             ],
             [
               43.53,
@@ -60387,10 +60411,14 @@
           ],
           "sectorEnds": [
             22,
-            33
+            34
           ],
           "turnLabels": [],
-          "hasTimingSectors": false
+          "hasTimingSectors": true,
+          "timingSectorEnds": [
+            24,
+            35
+          ]
         },
         "lapRecordCategory": "Supercars Gen3"
       }
@@ -69223,6 +69251,10 @@
               91.05
             ],
             [
+              90.1499,
+              92.1038
+            ],
+            [
               108.43,
               93.05
             ],
@@ -69395,6 +69427,10 @@
               75.98
             ],
             [
+              199.947,
+              75.3516
+            ],
+            [
               235.58,
               74.43
             ],
@@ -69484,11 +69520,15 @@
             ]
           ],
           "sectorEnds": [
-            34,
-            72
+            35,
+            73
           ],
           "turnLabels": [],
-          "hasTimingSectors": false
+          "hasTimingSectors": true,
+          "timingSectorEnds": [
+            34,
+            78
+          ]
         },
         "lapRecordCategory": "Supercars Gen3"
       }
@@ -85504,8 +85544,66 @@
         ],
         "source": "https://imsa.results.alkamelcloud.com/Results_NoticeBoard/26-2026/09_WeatherTech%20Raceway%20Laguna%20Seca/03_Timing%203-Sector%20Map.pdf",
         "notes": "Official IMSA three-sector timing map. Boundaries projected by lap distance onto existing display centerline. Laguna table values are cumulative timing-line distances, confirmed against colored map and 2.238 mile lap; not three additive sector lengths."
+      },
+      "sandown-raceway": {
+        "fractions": [
+          0.36516129032258066,
+          0.6825806451612904
+        ],
+        "source": "https://tcraustralia.com/wp-content/uploads/sites/3/2024/02/2024-Sandown-Circuit-Diagram-V2.pdf",
+        "boundaryDistancesMeters": [
+          1132,
+          2116
+        ],
+        "sourceLapLengthMeters": 3100,
+        "verification": "published-timing-line-distances",
+        "notes": "Motorsport Australia circuit diagram 2024.2, issued 29 January 2024. Distances are cumulative from the Control Line; source labels measurements approximate. Projected by distance onto existing schematic centerline."
+      },
+      "sydney-motorsport-park": {
+        "fractions": [
+          0.31450406013104076,
+          0.7028096886970335
+        ],
+        "source": "https://www.ardc.com.au/wp-content/uploads/A-FSR-Trophy-Tour-R1-2025-.pdf",
+        "verification": "operator-timing-loop-map",
+        "notes": "ARDC 2025 Trophy Tour further supplementary regulations, page 9, Gardner GP circuit. S1 lies on the straight after T3 before T4; S2 on the straight after the T15 master-layout hairpin (Supercars T8), before master T16. Positions visually digitised onto existing schematic, not surveyed distances."
+      },
+      "adelaide-parklands-circuit": {
+        "fractions": [
+          0.3017479300827967,
+          0.7200245323520392
+        ],
+        "source": "https://overcut.gg/tracks/adelaide",
+        "boundaryDistancesMeters": [
+          984,
+          2348
+        ],
+        "sourceLapLengthMeters": 3261,
+        "verification": "reconstructed-source-not-official-timing",
+        "notes": "User-selected Overcut source reconstructs sector boundaries at 984 and 2348 metres on its measured 3261 m Supercars layout. Ratios use that measured lap, not the advertised 3219 m. Not independently verified as current Supercars timing-loop locations; do not label as official. Start/finish reanchored to the main straight after T14 before Senna Chicane, using the source map and matching T4, T5, T7, T8, T9 and T14 landmarks. Previous start was on the approach to T14. Centerline, direction, orientation and bounds preserved."
       }
     },
     "notes": "Timing sectors differ by race layout and series. NASCAR stages are not timing sectors. No equal-thirds fallback is enabled as verified timing."
+  },
+  "supercarsSectorReview": {
+    "checkedOn": "2026-11-28",
+    "status": "partial-awaiting-source-positions",
+    "added": [
+      "sandown-raceway",
+      "sydney-motorsport-park",
+      "adelaide-parklands-circuit"
+    ],
+    "pending": [
+      "symmons-plains-raceway",
+      "ruapuna-raceway",
+      "taupo-international-motorsport-park",
+      "hidden-valley-raceway",
+      "townsville-street-circuit",
+      "wanneroo-raceway",
+      "shell-v-power-motorsport-park",
+      "streets-of-surfers-paradise"
+    ],
+    "timingSystemSource": "https://help.hhtiming.com/series-specific-info/supercars/",
+    "notes": "Regular Supercars timing uses three sectors. Microsector point order confirms count but cannot establish geographic positions. Never substitute equal thirds, time ratios or a different layout. Adelaide uses explicitly identified reconstructed Overcut data. The Bend catalog currently contains the International layout; West timing must not be applied to it."
   }
 }
