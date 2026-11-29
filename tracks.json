@@ -81820,7 +81820,7 @@
       "latitude": 19.4042,
       "longitude": -99.0907,
       "profile": {
-        "length": "—",
+        "length": "4,304 km",
         "turns": 22,
         "direction": "Clockwise",
         "openedYear": "2027",
@@ -82272,7 +82272,8 @@
             ]
           ],
           "hasTimingSectors": false
-        }
+        },
+        "elevationChange": "2.8 m"
       }
     },
     {
@@ -89409,7 +89410,7 @@
       }
     },
     "pending": {
-      "autodromo-hermanos-rodriguez-formula-e": "2027 extended 22-turn route: exact modified lap length, elevation range and timing positions not published in reviewed official sources. Do not copy 2026 route or unmodified F1 length.",
+      "autodromo-hermanos-rodriguez-formula-e": "GP length/elevation fallback enabled by user request. FE-specific modified lap length, elevation and 2027 timing positions remain unverified.",
       "elevation": "No verified current-layout elevation ranges found for Sao Paulo, Sanya, Berlin, Tokyo, Jeddah FE, Miami FE, Shanghai FE, Mexico FE or Austin FE. Values remain hidden. City altitude and full-GP-layout values excluded.",
       "2027Sectors": "Season-12 timing lines apply to the corresponding retained season-12 routes, not confirmation of final GEN4 homologation."
     },
@@ -89417,6 +89418,14 @@
       "sanya": "51GT3 gives 12 m for the old 2.236 km / 11-turn layout, not the current 2.520 km / 12-turn route. ABB 11 m is city altitude.",
       "shanghai": "FIA licence list spells 3.501 km, but official event circuit map V2 and FE/team event publications agree 3.051 km.",
       "miami": "FIA licence list rounds/differs at 2.323 km; official event circuit map V2 specifies 2.320 km."
+    },
+    "userOverrides": {
+      "autodromo-hermanos-rodriguez-formula-e": {
+        "checkedOn": "2026-11-29",
+        "length": "4,304 km",
+        "elevationChange": "2.8 m",
+        "basis": "User requested GP-layout length and elevation as fallback for the modified 2027 FE route; not an FE-specific measurement."
+      }
     }
   }
 }
