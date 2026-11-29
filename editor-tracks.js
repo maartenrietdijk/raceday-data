@@ -107,6 +107,18 @@ const RaceDayTracks = (() => {
           throw new Error(track.circuitName + ' · Controleer de Formula E-layout.');
         }
       }
+      if (track.formulaELayoutIDsBySeason != null) {
+        const seasons = track.formulaELayoutIDsBySeason;
+        if (typeof seasons !== 'object' || Array.isArray(seasons) ||
+            Object.entries(seasons).some(([season, id]) => {
+              const layout = byId.get(id);
+              return !/^\d{4}(?:-\d{4})?$/.test(season) || typeof id !== 'string' ||
+                !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+                (layout ? layout.layoutGroup !== track.id : !partial);
+            })) {
+          throw new Error(track.circuitName + ' · Controleer de Formula E-layouts per seizoen.');
+        }
+      }
       if (track.motoGPLayoutID != null) {
         const layout = byId.get(track.motoGPLayoutID);
         if (typeof track.motoGPLayoutID !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(track.motoGPLayoutID) ||
@@ -269,6 +281,7 @@ const RaceDayTracks = (() => {
         if (track.layoutGroup) edited.layoutGroup = track.layoutGroup;
         if (track.motoGPLayoutID) edited.motoGPLayoutID = track.motoGPLayoutID;
         if (track.formulaELayoutID) edited.formulaELayoutID = track.formulaELayoutID;
+        if (track.formulaELayoutIDsBySeason) edited.formulaELayoutIDsBySeason = {...track.formulaELayoutIDsBySeason};
         if (track.motoGPProfile) edited.motoGPProfile = track.motoGPProfile;
         if (track.nascarEuroProfile) edited.nascarEuroProfile = track.nascarEuroProfile;
         if (field('aliases')) edited.aliases = field('aliases').split(',').map(x => x.trim()).filter(Boolean);
@@ -291,10 +304,14 @@ const RaceDayTracks = (() => {
         draft.data = validate({...draft.data, tracks: [
           ...draft.data.tracks.filter(t => t.id !== activeId).map(t => {
             if (activeId === edited.id) return t;
-            if (t.layoutGroup === activeId) return {...t, layoutGroup: edited.id};
-            if (t.formulaELayoutID === activeId) return {...t, formulaELayoutID: edited.id};
-            if (t.motoGPLayoutID === activeId) return {...t, motoGPLayoutID: edited.id};
-            return t;
+            const updated = {...t};
+            if (t.layoutGroup === activeId) updated.layoutGroup = edited.id;
+            if (t.formulaELayoutID === activeId) updated.formulaELayoutID = edited.id;
+            if (t.motoGPLayoutID === activeId) updated.motoGPLayoutID = edited.id;
+            if (t.formulaELayoutIDsBySeason) updated.formulaELayoutIDsBySeason = Object.fromEntries(
+              Object.entries(t.formulaELayoutIDsBySeason).map(([season, id]) => [season, id === activeId ? edited.id : id])
+            );
+            return updated;
           }), edited
         ]});
         activeId = edited.id;
