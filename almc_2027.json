@@ -15,40 +15,40 @@
         "name": "Practice 1",
         "kind": "practice",
         "date": "2026-11-13",
-        "timeLocal": "08:30",
-        "durationMinutes": 90
+        "timeLocal": null,
+        "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r01-p2",
         "name": "Practice 2",
         "kind": "practice",
         "date": "2026-11-13",
-        "timeLocal": "11:50",
-        "durationMinutes": 90
+        "timeLocal": null,
+        "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r01-q",
         "name": "Qualifying",
         "kind": "qualifying",
-        "date": "2026-11-13",
-        "timeLocal": "15:10",
-        "durationMinutes": 50
+        "date": "2026-11-14",
+        "timeLocal": null,
+        "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r01-r1",
         "name": "Race 1",
         "kind": "race",
         "date": "2026-11-14",
-        "timeLocal": "09:00",
-        "durationMinutes": 120
+        "timeLocal": null,
+        "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r01-r2",
         "name": "Race 2",
         "kind": "race",
         "date": "2026-11-15",
-        "timeLocal": "09:15",
-        "durationMinutes": 120
+        "timeLocal": null,
+        "durationMinutes": 60
       }
     ]
   },
@@ -57,7 +57,7 @@
     "seriesId": "almc",
     "seasonId": "2026-2027",
     "roundNumber": 2,
-    "raceName": "Jerez de la Frontera",
+    "raceName": "2 Hours of Jerez",
     "circuitName": "Circuito de Jerez - Ángel Nieto",
     "city": "Jerez de la Frontera",
     "country": "Spain",
@@ -76,32 +76,40 @@
         "name": "Practice 2",
         "kind": "practice",
         "date": "2027-01-15",
-        "timeLocal": null,
+        "timeLocal": "12:15",
         "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r02-q",
-        "name": "Qualifying",
+        "name": "Qualifying 1",
         "kind": "qualifying",
-        "date": "2027-01-16",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "date": "2027-01-15",
+        "timeLocal": "15:45",
+        "durationMinutes": 20
+      },
+      {
+        "id": "almc-2026-27-r02-q2",
+        "name": "Qualifying 2",
+        "kind": "qualifying",
+        "date": "2027-01-15",
+        "timeLocal": "16:15",
+        "durationMinutes": 20
       },
       {
         "id": "almc-2026-27-r02-r1",
         "name": "Race 1",
         "kind": "race",
         "date": "2027-01-16",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "timeLocal": "09:45",
+        "durationMinutes": 120
       },
       {
         "id": "almc-2026-27-r02-r2",
         "name": "Race 2",
         "kind": "race",
         "date": "2027-01-17",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "timeLocal": "09:45",
+        "durationMinutes": 120
       }
     ]
   },
@@ -110,7 +118,7 @@
     "seriesId": "almc",
     "seasonId": "2026-2027",
     "roundNumber": 3,
-    "raceName": "Portimão",
+    "raceName": "2 Hours of Portimão",
     "circuitName": "Autódromo Internacional do Algarve",
     "city": "Portimão",
     "country": "Portugal",
@@ -121,7 +129,7 @@
         "name": "Practice 1",
         "kind": "practice",
         "date": "2027-02-19",
-        "timeLocal": null,
+        "timeLocal": "09:30",
         "durationMinutes": 60
       },
       {
@@ -129,32 +137,40 @@
         "name": "Practice 2",
         "kind": "practice",
         "date": "2027-02-19",
-        "timeLocal": null,
+        "timeLocal": "12:50",
         "durationMinutes": 60
       },
       {
         "id": "almc-2026-27-r03-q",
-        "name": "Qualifying",
+        "name": "Qualifying 1",
         "kind": "qualifying",
-        "date": "2027-02-20",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "date": "2027-02-19",
+        "timeLocal": "16:10",
+        "durationMinutes": 20
+      },
+      {
+        "id": "almc-2026-27-r03-q2",
+        "name": "Qualifying 2",
+        "kind": "qualifying",
+        "date": "2027-02-19",
+        "timeLocal": "16:35",
+        "durationMinutes": 20
       },
       {
         "id": "almc-2026-27-r03-r1",
         "name": "Race 1",
         "kind": "race",
         "date": "2027-02-20",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "timeLocal": "10:15",
+        "durationMinutes": 120
       },
       {
         "id": "almc-2026-27-r03-r2",
         "name": "Race 2",
         "kind": "race",
         "date": "2027-02-21",
-        "timeLocal": null,
-        "durationMinutes": 60
+        "timeLocal": "10:25",
+        "durationMinutes": 120
       }
     ]
   }
