@@ -52,7 +52,9 @@ MOTORSPORT_SERIES = {
     "f3": "fia-f3",
     "f1academy": "f1-academy",
     "wec": "wec",
-    "imsa": "imsa",
+    # imsa is written by a dedicated bot (IMSA Resultaten) and must not be auto-fetched here.
+    # To re-enable: uncomment the next line.
+    # "imsa": "imsa",
     "indycar": "indycar",
     "motogp": "motogp",
     "moto2": "moto2",
