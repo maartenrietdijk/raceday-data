@@ -62,7 +62,9 @@ MOTORSPORT_SERIES = {
     "nascar": "nascar-cup",
     "nascar_oreilly": "nascar-os",
     "nascar_trucks": "nascar-truck",
-    "formulae": "formula-e",
+    # formulae is written by a dedicated bot (Formula E Resultaten) and must not be auto-fetched here.
+    # To re-enable: uncomment the next line.
+    # "formulae": "formula-e",
     "wrc": "wrc",
     "dtm": "dtm",
     # supercars is written by a dedicated bot and must not be auto-fetched here.
