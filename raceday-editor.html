@@ -1027,7 +1027,7 @@
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
-<link rel="stylesheet" href="instagram-generator.css?v=sf-20261010-3">
+<link rel="stylesheet" href="instagram-generator.css?v=event-names-1">
 <link rel="stylesheet" href="editor-ux.css?v=20261001-1">
 <link rel="stylesheet" href="dashboard-design.css?v=20261001-3">
 <link rel="stylesheet" href="editor-links.css?v=20260930-1">
@@ -1518,7 +1518,12 @@
             <option value="dayNoTimes">Eén dag zonder tijden</option>
             <option value="overview">Weekendoverzicht zonder tijden</option>
             <option value="monthOverview">Maandoverzicht zonder tijden</option>
+            <option value="seasonStarts">Season Starts</option>
           </select>
+          <div id="instagramSeasonControls" class="instagram-picker-group" hidden>
+            <label for="instagramSeasonYear">Kies een seizoen</label>
+            <select id="instagramSeasonYear" onchange="setInstagramSeasonYear(this.value)"></select>
+          </div>
           <label for="instagramMonth">Kies een maand</label>
           <input id="instagramMonth" type="month" onchange="setInstagramMonth(this.value)">
           <div id="instagramWeekendControls">
@@ -1573,6 +1578,18 @@
               <span>Footer met RaceDay en appstores tonen</span>
             </label>
           </div>
+          <div id="instagramDateBadgeControls" class="instagram-picker-group" hidden>
+            <label for="instagramDateBadgeSize">Formaat van datumvak</label>
+            <div class="instagram-header-logo-size">
+              <input id="instagramDateBadgeSize" type="range" min="100" max="180" step="5" value="100" oninput="setInstagramDateStyle('dateBadgeSize', this.value)">
+              <output id="instagramDateBadgeSizeValue" for="instagramDateBadgeSize">100%</output>
+            </div>
+            <label for="instagramDateTextSize">Grootte van datumtekst</label>
+            <div class="instagram-header-logo-size">
+              <input id="instagramDateTextSize" type="range" min="14" max="44" step="1" value="22" oninput="setInstagramDateStyle('dateTextSize', this.value)">
+              <output id="instagramDateTextSizeValue" for="instagramDateTextSize">22 px</output>
+            </div>
+          </div>
           <div id="instagramWeekList" role="group" aria-label="Weken in de export" hidden></div>
           <label class="instagram-day-picker" id="instagramDayPicker" for="instagramDay">Kies een dag</label>
           <select class="instagram-day-picker" id="instagramDay" onchange="setInstagramDay(this.value)"></select>
@@ -1586,7 +1603,7 @@
         </div>
         <div class="instagram-control-panel active" id="instagramSessionsPanel">
           <div class="instagram-controls-summary">
-            <strong>Sessies in deze export</strong>
+            <strong id="instagramSelectionTitle">Sessies in deze export</strong>
             <span id="instagramSelectionSummary">Sessies voorbereiden…</span>
           </div>
           <div class="instagram-warning" id="instagramWarning" role="status"></div>
@@ -1669,7 +1686,7 @@
 </div>
 
 <script src="instagram-assets/logo-bundle.js?v=20261113-alms-3"></script>
-<script src="instagram-assets/logo-overrides.js?v=20261001-2"></script>
+<script src="instagram-assets/logo-overrides.js?v=formulae-1"></script>
 <script src="proposal-logic.js?v=20261003-1"></script>
 <script src="calendar-updates.js?v=20261105-winter-season-1"></script>
 <script src="editor-tracks.js?v=20261129-fe-layout-seasons"></script>
@@ -5290,7 +5307,7 @@ if (state.github.token && state.github.repo) {
 </script>
 <script src="instagram-assets/flag-bundle.js?v=20260826-2"></script>
 <script src="instagram-assets/timezone-bundle.js?v=20261010-1"></script>
-<script src="instagram-generator.js?v=20261117-3"></script>
+<script src="instagram-generator.js?v=event-names-1"></script>
 <script src="statistics.js?v=20261001-2"></script>
 </body>
 </html>

@@ -459,3 +459,50 @@ body, button, input, select, textarea { font-family: var(--sans); }
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+.instagram-season-series {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.instagram-season-series select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: #202023;
+  color: #ececf0;
+  font: inherit;
+}
+
+@media (max-width: 900px) {
+  .instagram-season-series select { min-height: 44px; font-size: 16px; }
+}
+
+.instagram-event-name {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 8px 8px;
+  color: #aaaab4;
+  font-size: 12px;
+}
+
+.instagram-event-name input {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: #202023;
+  color: #ececf0;
+  font: inherit;
+}
+
+@media (max-width: 900px) {
+  .instagram-event-name input { min-height: 44px; font-size: 16px; }
+}
