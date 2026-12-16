@@ -268,5 +268,50 @@
         "durationMinutes": 1440
       }
     ]
+  },
+  {
+    "id": "24h-series-2027-sicily",
+    "seriesId": "24hseries",
+    "roundNumber": 7,
+    "raceName": "Michelin Coppa Florio 12H Sicily",
+    "circuitName": "Autodromo di Pergusa",
+    "city": "Enna",
+    "country": "Italy",
+    "countryCode": "IT",
+    "officialScheduleUrl": "https://www.24hseries.com/races/michelin-coppa-florio-12h-sicily-2027",
+    "sessions": [
+      {
+        "id": "24h-series-2027-sicily-free-practice",
+        "name": "Free Practice",
+        "kind": "practice",
+        "date": "2027-10-08",
+        "timeLocal": null,
+        "durationMinutes": 90
+      },
+      {
+        "id": "24h-series-2027-sicily-qualifying",
+        "name": "Qualifying",
+        "kind": "qualifying",
+        "date": "2027-10-08",
+        "timeLocal": "15:30",
+        "durationMinutes": 125
+      },
+      {
+        "id": "24h-series-2027-sicily-race-part-1",
+        "name": "Race Part 1",
+        "kind": "race",
+        "date": "2027-10-09",
+        "timeLocal": "12:00",
+        "durationMinutes": 360
+      },
+      {
+        "id": "24h-series-2027-sicily-race-part-2",
+        "name": "Race Part 2",
+        "kind": "race",
+        "date": "2027-10-10",
+        "timeLocal": "10:30",
+        "durationMinutes": 360
+      }
+    ]
   }
 ]
