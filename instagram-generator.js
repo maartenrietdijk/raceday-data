@@ -5,7 +5,8 @@
   const WIDTH = 1080;
   const HEIGHT = 1350;
   const SEASON_MODE = 'seasonStarts';
-  const OVERVIEW_MODES = ['overview', 'monthOverview', SEASON_MODE];
+  const CUSTOM_MODE = 'custom';
+  const OVERVIEW_MODES = ['overview', 'monthOverview', SEASON_MODE, CUSTOM_MODE];
   const DATE_STYLES = {
     dateBadgeSize: { id: 'instagramDateBadgeSize', min: 100, max: 180, unit: '%' },
     dateTextSize: { id: 'instagramDateTextSize', min: 14, max: 44, unit: ' px' },
@@ -77,8 +78,103 @@
     eventNames: new WeakMap(),
     seasonYear: '', seasonEvents: new Map(), seasonChoices: new Map(), seasonTitle: '',
     dateBadgeSize: 100, dateTextSize: 22,
+    customTitle: 'Season highlights', customYear: '', customItems: [], customSelected: new Set(),
+    customEvents: [], eventEdits: {}, customSearch: '',
     headerLogoScale: 1, showRowLogos: true, titleDateSpacing: 30,
   };
+
+  const POST_DRAFT_KEY = 'raceday_instagram_custom_events_v1';
+  function loadPostDraft() {
+    try {
+      const draft = JSON.parse(localStorage.getItem(POST_DRAFT_KEY) || '{}');
+      instagramState.customEvents = Array.isArray(draft.events) ? draft.events : [];
+      instagramState.eventEdits = draft.edits && typeof draft.edits === 'object' ? draft.edits : {};
+      instagramState.customSelected = new Set(draft.selected || []);
+      instagramState.customTitle = draft.title || 'Season highlights';
+    } catch (_) { /* A missing or invalid draft must not prevent opening the generator. */ }
+  }
+
+  function savePostDraft() {
+    try {
+      localStorage.setItem(POST_DRAFT_KEY, JSON.stringify({
+        events: instagramState.customEvents, edits: instagramState.eventEdits,
+        selected: [...instagramState.customSelected], title: instagramState.customTitle,
+      }));
+    } catch (_) {
+      showStatus('Postwijzigingen zijn actief, maar konden niet lokaal worden opgeslagen (opslag vol of geblokkeerd).', 'error');
+    }
+  }
+
+  function postEventKey(item) {
+    return item.round?.id ? JSON.stringify([item.seriesId, item.round.id])
+      : JSON.stringify([item.seriesId, item.round?.seasonId || '', item.round?.raceName || item.eventName, item.round?.circuitName || '', item.round?.sessions?.map(rawSessionDate).filter(Boolean).sort()[0] || '']);
+  }
+
+  function postEventPresentation(item) {
+    const changes = instagramState.eventEdits[postEventKey(item)];
+    if (!changes) return item;
+    const updated = { ...item, originalItem: item, ...changes };
+    updated.dateRange = formatCompactDateRange(updated.eventStart, updated.eventEnd);
+    return updated;
+  }
+
+  function customEventCatalog() {
+    const years = [...new Set(Object.keys(state.calendarFiles || {}).map(filename => parseCalendarFilename(filename)?.year).filter(Boolean))].sort((a,b) => b-a);
+    const dated = years.flatMap(year => [...collectSeasonEvents(String(year)).values()].flat());
+    const all = [...dated, ...instagramState.customEvents.map(event => ({
+      ...event, round: { id: event.id }, seriesId: event.seriesId || 'custom',
+      eventUid: event.id, overview: true, isCustom: true,
+      dayKey: event.eventStart, dateRange: formatCompactDateRange(event.eventStart, event.eventEnd),
+    }))];
+    return all.map(item => ({ ...item, uid: 'custom:' + postEventKey(item), dayKey: item.eventStart }))
+      .sort((a,b) => a.eventStart.localeCompare(b.eventStart) || a.eventName.localeCompare(b.eventName));
+  }
+
+  function renderCustomPicker() {
+    const year = document.getElementById('instagramCustomYear');
+    const picker = document.getElementById('instagramCustomEvent');
+    if (!year || !picker) return;
+    const years = [...new Set(instagramState.customItems.map(item => item.eventStart.slice(0,4)))].sort().reverse();
+    if (!instagramState.customYear) instagramState.customYear = years.includes(String(amsterdamDateParts().year)) ? String(amsterdamDateParts().year) : years[0] || 'all';
+    if (!years.includes(instagramState.customYear) && instagramState.customYear !== 'all') instagramState.customYear = 'all';
+    year.innerHTML = '<option value="all">Alle jaren</option>' + years.map(value => '<option>' + esc(value) + '</option>').join('');
+    year.value = instagramState.customYear;
+    const search = document.getElementById('instagramCustomSearch');
+    if (search && search.value !== instagramState.customSearch) search.value = instagramState.customSearch;
+    const query = instagramState.customSearch.trim().toLowerCase();
+    const available = instagramState.customItems.filter(item =>
+      !instagramState.customSelected.has(item.uid) &&
+      (instagramState.customYear === 'all' || item.eventStart.startsWith(instagramState.customYear)) &&
+      [item.eventName,item.seriesName,item.circuitName,item.dateRange].join(' ').toLowerCase().includes(query));
+    picker.innerHTML = available.length ? available.map(item =>
+      '<option value="' + esc(item.uid) + '">' + esc(item.dateRange + ' · ' + item.seriesName + ' · ' + item.eventName) + '</option>').join('')
+      : '<option value="">Geen events gevonden</option>';
+    picker.disabled = !available.length;
+    document.getElementById('instagramCustomAdd').disabled = !available.length;
+  }
+
+  async function loadCustomPost() {
+    instagramState.customItems = customEventCatalog();
+    instagramState.allSessions = instagramState.customItems;
+    instagramState.sourceWarningCount = 0;
+    for (const item of instagramState.customItems) if (!instagramState.seriesOrder.includes(item.seriesId)) instagramState.seriesOrder.push(item.seriesId);
+    renderWeekControls(); renderSeriesEventControls(); renderCustomPicker();
+    refreshDisplayItems(); renderLogoScaleControls();
+    await preloadAssets(instagramState.displayItems);
+    if (instagramState.mode === CUSTOM_MODE) { instagramState.assetLoadComplete = true; rebuildSlides(); }
+  }
+
+  function addInstagramCustomSelection() {
+    const uid = document.getElementById('instagramCustomEvent').value;
+    if (!instagramState.customItems.some(item => item.uid === uid)) return;
+    instagramState.customSelected.add(uid); savePostDraft(); loadCustomPost();
+  }
+
+  function filterInstagramCustomEvents(part, value) {
+    if (part === 'year') instagramState.customYear = value;
+    else instagramState.customSearch = value;
+    renderCustomPicker();
+  }
 
   function loadLogoScales() {
     try {
@@ -161,12 +257,14 @@
     }
     const isMonth = instagramState.mode === 'monthOverview';
     const isSeason = instagramState.mode === SEASON_MODE;
-    month?.toggleAttribute('hidden', isSeason);
-    document.querySelector('label[for="instagramMonth"]')?.toggleAttribute('hidden', isSeason);
-    document.getElementById('instagramWeekendControls')?.toggleAttribute('hidden', isMonth || isSeason);
+    const custom = instagramState.mode === CUSTOM_MODE;
+    document.getElementById('instagramCustomControls')?.toggleAttribute('hidden', !custom);
+    month?.toggleAttribute('hidden', isSeason || custom);
+    document.querySelector('label[for="instagramMonth"]')?.toggleAttribute('hidden', isSeason || custom);
+    document.getElementById('instagramWeekendControls')?.toggleAttribute('hidden', isMonth || isSeason || custom);
     document.getElementById('instagramSeasonControls')?.toggleAttribute('hidden', !isSeason);
     const metaButton = document.getElementById('instagramTopMetaVisibility');
-    if (metaButton) metaButton.textContent = isSeason ? 'Seizoen + pagina' : 'Raceweek + pagina';
+    if (metaButton) metaButton.textContent = custom ? 'Paginanummer' : isSeason ? 'Seizoen + pagina' : 'Raceweek + pagina';
     const list = document.getElementById('instagramWeekList');
     if (list) {
       list.hidden = !isMonth;
@@ -178,6 +276,7 @@
   }
 
   async function loadSelectedPeriod(preserveSelection = false) {
+    if (instagramState.mode === CUSTOM_MODE) { await loadCustomPost(); return; }
     if (instagramState.mode === SEASON_MODE) {
       await loadSeasonStarts();
       return;
@@ -222,10 +321,17 @@
       const items = rounds.flatMap((round, index) => {
         if (round.cancelled || round.canceled) return [];
         const sessions = (round.sessions || []).filter(session => !sessionIsCancelled(session));
-        const dates = sessions.map(rawSessionDate).filter(Boolean).sort();
+        const dates = (instagramState.mode === CUSTOM_MODE ? sessions.flatMap(session => {
+          const zone = displayTimeZone(round, series.id);
+          const instant = sessionInstant(session, series.id);
+          const start = instant ? localDateKey(instant, zone) : rawSessionDate(session);
+          const longRace = ['race', 'featureRace', 'sprintRace'].includes(session.kind) && Number(session.durationMinutes) > 300;
+          const finish = longRace ? sessionEndDateKey(session, series.id, zone) : null;
+          return [start, finish];
+        }) : sessions.map(rawSessionDate)).filter(Boolean).sort();
         if (!dates.length) return [];
         const eventStart = dates[0], eventEnd = dates.at(-1);
-        return [{
+        return [postEventPresentation({
           round,
           uid: `season:${series.id}`,
           eventUid: `${filename}:${index}`,
@@ -238,8 +344,8 @@
           countryCode: String(round.countryCode || '').trim().toUpperCase(),
           eventStart, eventEnd, overview: true,
           dateRange: formatCompactDateRange(eventStart, eventEnd) + (eventStart.slice(0, 4) === year ? '' : ` ${eventStart.slice(0, 4)}`),
-        }];
-      }).sort((a, b) => a.eventStart.localeCompare(b.eventStart));
+        })];
+      }).sort((a, b) => (a.originalItem || a).eventStart.localeCompare((b.originalItem || b).eventStart));
       if (items.length) events.set(series.id, items);
     }
     return events;
@@ -450,7 +556,7 @@
           if (fullEvents ? eventStart >= weekend.endExclusive || eventEnd < weekend.start : dayKey < weekend.start || dayKey >= weekend.endExclusive) return;
           const timeInfo = instant ? localTimeInfo(instant, timeZone) : { time: 'TIME TBC', zone: '' };
           const uid = `${series.id}:${round.id || roundIndex}:${session.id || sessionIndex}`;
-          sessions.push({
+          sessions.push(postEventPresentation({
             uid, seriesId: series.id, seriesName: series.name || formatSeriesName(series.id),
             round, session, roundIndex, sessionIndex, dayKey, instant, isTbc,
             time: timeInfo.time, zone: timeInfo.zone, kind: session.kind || 'unknown',
@@ -461,7 +567,7 @@
             eventUid: `${series.id}:${round.id || roundIndex}`,
             eventStart, eventEnd,
             enabledByDefault: defaultEnabled(session.kind),
-          });
+          }));
         });
       });
     });
@@ -630,6 +736,7 @@
   }
 
   function logoConfigFor(item) {
+    if (item.image) return { src: item.image, custom: true };
     const logos = window.RACEDAY_INSTAGRAM_LOGOS || {};
     if (logos[item.seriesId]) return logos[item.seriesId];
     // Custom series IDs are chosen when adding a series in the editor.
@@ -694,10 +801,10 @@
     if (weekend.start === weekend.end) {
       return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(start);
     }
-    const sameMonth = start.getUTCMonth() === end.getUTCMonth();
+    const sameMonth = start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
     const month = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(start);
     if (sameMonth) return `${start.getUTCDate()}–${end.getUTCDate()} ${month} ${start.getUTCFullYear()}`;
-    const startLabel = new Intl.DateTimeFormat('en-GB', { day:'numeric', month:'long', timeZone:'UTC' }).format(start);
+    const startLabel = new Intl.DateTimeFormat('en-GB', { day:'numeric', month:'long', ...(start.getUTCFullYear() !== end.getUTCFullYear() ? {year:'numeric'} : {}), timeZone:'UTC' }).format(start);
     const endLabel = new Intl.DateTimeFormat('en-GB', { day:'numeric', month:'long', year:'numeric', timeZone:'UTC' }).format(end);
     return `${startLabel} – ${endLabel}`;
   }
@@ -813,7 +920,7 @@
     }
     if (instagramState.showTopMeta) {
       ctx.fillStyle = '#ff3045'; ctx.font = '650 18px Inter, sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText(season ? instagramState.seasonYear : `Race week ${isoWeek(headerRange.start)}`, 1008, 81);
+      if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(season ? instagramState.seasonYear : `Race week ${isoWeek(headerRange.start)}`, 1008, 81);
       if (totalSlides > 1) {
         ctx.fillStyle = '#7f7f87'; ctx.font = '550 16px Inter, sans-serif';
         ctx.fillText(`${slideNumber} of ${totalSlides}`, 1008, 111);
@@ -821,7 +928,7 @@
     }
     ctx.textAlign = instagramState.titleAlignment; ctx.fillStyle = '#ffffff';
     const titleX = instagramState.titleAlignment === 'center' ? 540 : instagramState.titleAlignment === 'right' ? 1012 : 68;
-    const postTitle = season ? instagramState.seasonTitle || 'Season Starts' : instagramState.title;
+    const postTitle = season ? instagramState.seasonTitle || 'Season Starts' : instagramState.mode === CUSTOM_MODE ? instagramState.customTitle : instagramState.title;
     const compactOffset = instagramState.showLogo ? 0 : HIDDEN_LOGO_OFFSET;
     let titleSize = 64;
     ctx.font = `700 ${titleSize}px Inter, sans-serif`;
@@ -858,7 +965,11 @@
     const image = config ? instagramState.images.get(config.src) : null;
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width, height); ctx.clip();
-    if (image) {
+    if (image && config.custom) {
+      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight) * logoScaleFor(item.seriesId);
+      const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+      ctx.drawImage(image, x + (width-w)/2, y + (height-h)/2, w, h);
+    } else if (image) {
       const size = Math.min(config.maxWidth || width, width) * (config.scale || 1) * logoScaleFor(item.seriesId);
       const logo = config.mono ? whiteLogo(image) : image;
       ctx.globalAlpha = .95;
@@ -1081,14 +1192,14 @@
     ctx.fillStyle = '#f7f7f8'; ctx.font = '650 24px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const monthLabel = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${group.dayKey}T12:00:00Z`)).toUpperCase();
     const season = instagramState.mode === SEASON_MODE;
-    const overviewLabel = season ? (instagramState.showTitle ? 'SEASON OPENERS' : 'SEASON STARTS') : monthLabel;
+    const overviewLabel = instagramState.mode === CUSTOM_MODE ? (instagramState.showTitle ? 'EVENTS' : instagramState.customTitle.toUpperCase()) : season ? (instagramState.showTitle ? 'SEASON OPENERS' : 'SEASON STARTS') : monthLabel;
     const dayLabel = `${group.overview ? overviewLabel : heading.day.toUpperCase()}${group.continuation ? ' · CONTINUED' : ''}`;
     const headingX = contentX;
     const headingY = y + 35;
-    ctx.fillText(dayLabel, headingX, headingY);
+    ctx.fillText(truncateText(ctx, dayLabel, contentWidth - 20), headingX, headingY);
     const dateX = group.overview ? contentX + contentWidth : headingX + ctx.measureText(dayLabel).width + 20;
     ctx.fillStyle = '#929299'; ctx.font = '550 20px Inter, sans-serif'; ctx.textAlign = group.overview ? 'right' : 'left';
-    ctx.fillText(group.overview ? (season ? instagramState.seasonYear : `Week ${isoWeek(group.dayKey)}`) : heading.date.toUpperCase(), dateX, headingY);
+    if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(group.overview ? (season ? instagramState.seasonYear : `Week ${isoWeek(group.dayKey)}`) : heading.date.toUpperCase(), dateX, headingY);
     if (!group.overview && showsTimes() && instagramState.timeZonePlacement === 'groups') drawTimeZoneBadge(ctx, group.items, contentX + contentWidth, headingY);
     let rowY = y + headerHeight;
     group.items.forEach(item => { drawSessionRow(ctx, item, rowY, rowHeight); rowY += rowHeight; });
@@ -1125,8 +1236,8 @@
     const totalSlides = Math.max(1, instagramState.slides.length);
     drawHeader(ctx, index + 1, totalSlides);
     if (!slide) {
-      ctx.fillStyle = '#fff';ctx.font='650 38px Inter, sans-serif';ctx.textAlign='center';ctx.fillText(instagramState.mode === SEASON_MODE ? 'No series selected' : 'No sessions selected', WIDTH/2, 650);
-      ctx.fillStyle='#92929d';ctx.font='500 22px Inter, sans-serif';ctx.fillText(instagramState.mode === SEASON_MODE ? 'Select at least one series to create a post.' : 'Select at least one session to create a post.', WIDTH/2, 692);
+      ctx.fillStyle = '#fff';ctx.font='650 38px Inter, sans-serif';ctx.textAlign='center';ctx.fillText(instagramState.mode === SEASON_MODE ? 'No series selected' : instagramState.mode === CUSTOM_MODE ? 'No races selected' : 'No sessions selected', WIDTH/2, 650);
+      ctx.fillStyle='#92929d';ctx.font='500 22px Inter, sans-serif';ctx.fillText(instagramState.mode === SEASON_MODE ? 'Select at least one series to create a post.' : instagramState.mode === CUSTOM_MODE ? 'Add races to create a post.' : 'Select at least one session to create a post.', WIDTH/2, 692);
     } else {
       const rowHeights = slide.groups.map(group => group.overview ? OVERVIEW_ROW_HEIGHT : ROW_HEIGHT);
       const totalHeight = slide.groups.reduce((height, group, index) => height
@@ -1150,7 +1261,7 @@
   function orderedItems(items) {
     const order = new Map(instagramState.seriesOrder.map((id, index) => [id, index]));
     return [...items].sort((a, b) => {
-      if (instagramState.mode === SEASON_MODE) {
+      if (instagramState.mode === SEASON_MODE || instagramState.mode === CUSTOM_MODE) {
         const difference = a.eventStart.localeCompare(b.eventStart);
         if (difference) return difference;
       }
@@ -1320,7 +1431,7 @@
     }).length;
     const messages = [];
     if (instagramState.mode === SEASON_MODE && !instagramState.seasonEvents.size) messages.push('Geen gedateerde events gevonden. Synchroniseer of importeer eerst de kalender.');
-    if (instagramState.mode !== SEASON_MODE && !instagramState.allSessions.length) messages.push('Geen sessies gevonden voor deze periode. Synchroniseer eerst de kalender.');
+    if (![SEASON_MODE, CUSTOM_MODE].includes(instagramState.mode) && !instagramState.allSessions.length) messages.push('Geen sessies gevonden voor deze periode. Synchroniseer eerst de kalender.');
     if (instagramState.sourceWarningCount) messages.push(`${instagramState.sourceWarningCount} sessie(s) zonder geldige datum zijn overgeslagen.`);
     const missingEventZones = [...new Set(selected.filter(item => item.missingEventZone).map(item => item.eventName))];
     if (missingEventZones.length) messages.push(`Circuittijdzone onbekend voor ${missingEventZones.join(', ')}. Voor deze events wordt de opgeslagen kalendertijdzone gebruikt; kies eventueel zelf de juiste tijdzone.`);
@@ -1335,27 +1446,115 @@
     if (warning) { warning.textContent = messages.join(' '); warning.classList.toggle('show', Boolean(messages.length)); }
   }
 
+  function eventFields(item = {}) {
+    return `
+      <label>Eventnaam<input name="eventName" required maxlength="120" value="${esc(item.eventName || '')}"></label>
+      <label>Serie<input name="seriesName" required maxlength="80" value="${esc(item.seriesName || '')}"></label>
+      <label>Circuit / locatie<input name="circuitName" maxlength="120" value="${esc(item.circuitName || '')}"></label>
+      <label>Landcode (bijv. NL)<input name="countryCode" pattern="[A-Za-z]{2}" maxlength="2" value="${esc(item.countryCode || '')}"></label>
+      <div class="instagram-event-dates">
+        <label>Startdatum<input name="eventStart" type="date" required value="${esc(item.eventStart || '')}"></label>
+        <label>Einddatum<input name="eventEnd" type="date" value="${esc(item.eventEnd || '')}"></label>
+      </div>
+      <label>Eventafbeelding / logo<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      ${item.image ? '<span class="instagram-custom-image"><img alt="Huidige afbeelding" src="' + esc(item.image) + '"><label><input type="checkbox" name="resetImage"> Standaardlogo herstellen</label></span>' : ''}
+    `;
+  }
+
   function eventNameInput(item) {
-    const override = instagramState.eventNames.get(item.round) || '';
-    return `<label class="instagram-event-name">
-      <span>Eventnaam op de post</span>
-      <input type="text" data-instagram-uid="${esc(item.uid)}" value="${esc(override)}" placeholder="${esc(item.eventName)}" oninput="setInstagramEventName(this.dataset.instagramUid, this.value)">
-    </label>`;
+    return `<details class="instagram-event-editor">
+      <summary>Event bewerken</summary>
+      <form data-uid="${esc(item.uid)}" onsubmit="saveInstagramEvent(event, this)">
+        ${eventFields(item)}
+        ${!item.overview ? '<small>De eventdatums gelden voor het eventoverzicht en de eventkop; de originele sessiedagen en tijden blijven behouden.</small>' : ''}
+        <div class="instagram-event-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Opslaan</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="resetInstagramEvent(this.form.dataset.uid)">${item.isCustom ? 'Verwijder event' : 'Origineel herstellen'}</button>
+        </div>
+        <small role="status" class="instagram-event-feedback"></small>
+      </form>
+    </details>`;
+  }
+
+  async function resizedEventImage(file) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Gebruik PNG, JPEG of WebP (max. 20 MB).');
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Afbeelding kon niet worden geopend.')); image.src = url; });
+      const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/webp', .88);
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  async function saveInstagramEvent(event, form) {
+    event.preventDefault();
+    const feedback = form.querySelector('[role=status]');
+    const button = form.querySelector('button[type=submit]');
+    const item = instagramState.displayItems.find(row => row.uid === form.dataset.uid);
+    const creating = !form.dataset.uid;
+    if (!creating && !item) return;
+    button.disabled = true;
+    try {
+      const values = new FormData(form);
+      const eventStart = String(values.get('eventStart'));
+      const eventEnd = String(values.get('eventEnd') || eventStart);
+      if (eventEnd < eventStart) throw new Error('De einddatum mag niet vóór de startdatum vallen.');
+      const changes = {};
+      for (const key of ['eventName','seriesName','circuitName','countryCode']) changes[key] = String(values.get(key) || '').trim();
+      if (!changes.eventName || !changes.seriesName) throw new Error('Vul de eventnaam en serie in.');
+      changes.countryCode = changes.countryCode.toUpperCase();
+      Object.assign(changes, { eventStart, eventEnd, image: values.has('resetImage') ? '' : item?.image || '' });
+      const file = values.get('image');
+      if (file?.size) changes.image = await resizedEventImage(file);
+      if (creating) {
+        const id = 'local-' + (crypto.randomUUID?.() || Date.now().toString(36));
+        const matched = (state.series || []).find(series => series.name?.toLowerCase() === changes.seriesName.toLowerCase());
+        const entry = { ...changes, id, seriesId: matched?.id || 'custom-' + id };
+        instagramState.customEvents.push(entry);
+        instagramState.customSelected.add('custom:' + JSON.stringify([entry.seriesId, id]));
+        form.reset(); form.closest('details').open = false;
+      } else if (item.isCustom) {
+        const entry = instagramState.customEvents.find(entry => entry.id === item.round.id);
+        Object.assign(entry, changes);
+      } else {
+        instagramState.eventEdits[postEventKey(item)] = changes;
+        instagramState.eventNames.delete(item.round);
+      }
+      savePostDraft();
+      await loadSelectedPeriod(true);
+    } catch (error) { feedback.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  function resetInstagramEvent(uid) {
+    const item = instagramState.displayItems.find(row => row.uid === uid);
+    if (!item) return;
+    if (item.isCustom) {
+      instagramState.customEvents = instagramState.customEvents.filter(event => event.id !== item.round.id);
+      instagramState.customSelected.delete(uid);
+    } else {
+      delete instagramState.eventEdits[postEventKey(item)];
+      instagramState.eventNames.delete(item.round);
+    }
+    savePostDraft(); loadSelectedPeriod(true);
   }
 
   function setInstagramEventName(uid, value) {
     const item = instagramState.displayItems.find(item => item.uid === uid);
     if (!item) return;
-    const name = value.trim();
-    if (name) instagramState.eventNames.set(item.round, name);
-    else instagramState.eventNames.delete(item.round);
+    instagramState.eventNames.set(item.round, value.trim());
     renderSlide();
   }
 
   function renderSessionControls() {
     const list = document.getElementById('instagramSessionList');
     if (!list) return;
-    if (!instagramState.displayItems.length) { list.innerHTML = '<div class="empty compact"><h3>Geen gegevens</h3><p>Voor deze keuze zijn geen races gevonden.</p></div>'; return; }
+    if (!instagramState.displayItems.length) { list.innerHTML = instagramState.mode === CUSTOM_MODE ? '<div class="empty compact"><h3>Geen races toegevoegd</h3><p>Kies hierboven races of maak zelf een event aan.</p></div>' : '<div class="empty compact"><h3>Geen gegevens</h3><p>Voor deze keuze zijn geen races gevonden.</p></div>'; return; }
     if (instagramState.mode === SEASON_MODE) {
       list.innerHTML = orderedItems(instagramState.displayItems).map(item => `
         <div class="instagram-season-series">
@@ -1392,7 +1591,8 @@
 
   function rebuildSlides() {
     const selected = orderedItems(instagramState.displayItems.filter(item => instagramState.selectedIds.has(item.uid) && (instagramState.mode !== 'monthOverview' || instagramState.selectedWeeks.has(item.weekStart))));
-    instagramState.slides = instagramState.mode === 'monthOverview'
+    const customRange = instagramState.mode === CUSTOM_MODE && selected.length ? { start: selected.map(item => item.eventStart).sort()[0], end: selected.map(item => item.eventEnd).sort().at(-1) } : instagramState.weekend;
+    instagramState.slides = instagramState.mode === CUSTOM_MODE ? buildOverviewSlides(selected, customRange) : instagramState.mode === 'monthOverview'
       ? instagramState.weekends.filter(week => instagramState.selectedWeeks.has(week.start)).flatMap(week => buildOverviewSlides(selected.filter(item => item.weekStart === week.start), week))
       : OVERVIEW_MODES.includes(instagramState.mode) ? buildOverviewSlides(selected) : buildSlides(selected);
     instagramState.slideIndex = Math.min(instagramState.slideIndex, Math.max(0, instagramState.slides.length - 1));
@@ -1403,7 +1603,12 @@
   }
 
   function refreshDisplayItems() {
-    if (instagramState.mode === SEASON_MODE) {
+    if (instagramState.mode === CUSTOM_MODE) {
+      const items = instagramState.customItems.filter(item => instagramState.customSelected.has(item.uid));
+      const multipleYears = new Set(items.flatMap(item => [item.eventStart.slice(0,4), item.eventEnd.slice(0,4)])).size > 1;
+      instagramState.displayItems = items.map(item => multipleYears ? { ...item, dateRange: item.dateRange + ' ' + item.eventStart.slice(0,4) } : item);
+      instagramState.selectedIds = new Set(instagramState.displayItems.map(item => item.uid));
+    } else if (instagramState.mode === SEASON_MODE) {
       const choices = instagramState.seasonChoices.get(instagramState.seasonYear);
       instagramState.displayItems = [...instagramState.seasonEvents].map(([seriesId, events]) =>
         events.find(item => item.eventUid === choices.get(seriesId).eventUid));
@@ -1428,20 +1633,22 @@
     document.getElementById('instagramTimeZoneControls')?.toggleAttribute('hidden', !showsTimes());
     document.getElementById('instagramDateBadgeControls')?.toggleAttribute('hidden', !OVERVIEW_MODES.includes(instagramState.mode));
     const season = instagramState.mode === SEASON_MODE;
-    document.querySelector('.instagram-series-order-wrap')?.toggleAttribute('hidden', season || instagramState.mode === 'seriesWeekend');
+    document.querySelector('.instagram-series-order-wrap')?.toggleAttribute('hidden', season || instagramState.mode === CUSTOM_MODE || instagramState.mode === 'seriesWeekend');
     const summaryTitle = document.getElementById('instagramSelectionTitle');
-    if (summaryTitle) summaryTitle.textContent = season ? 'Series en openers' : 'Sessies in deze export';
+    if (summaryTitle) summaryTitle.textContent = season ? 'Series en openers' : OVERVIEW_MODES.includes(instagramState.mode) ? 'Events in deze export' : 'Sessies in deze export';
     const tab = document.getElementById('instagramSessionsTab');
-    if (tab) tab.textContent = season ? 'Series' : 'Sessies';
+    if (tab) tab.textContent = season ? 'Series' : OVERVIEW_MODES.includes(instagramState.mode) ? 'Events' : 'Sessies';
     renderSeriesOrder(); renderSessionControls(); rebuildSlides();
   }
 
   function setInstagramMode(mode) {
+    const previousMode = instagramState.mode;
     instagramState.mode = ['sessions', 'seriesWeekend', 'day', 'dayNoTimes', ...OVERVIEW_MODES].includes(mode) ? mode : 'sessions';
     const picker = document.getElementById('instagramMode');
     if (picker) picker.value = instagramState.mode;
     const title = document.getElementById('instagramPostTitle');
-    if (title) title.value = instagramState.mode === SEASON_MODE ? instagramState.seasonTitle || 'Season Starts' : instagramState.title;
+    if (title) title.value = instagramState.mode === CUSTOM_MODE ? instagramState.customTitle : instagramState.mode === SEASON_MODE ? instagramState.seasonTitle || 'Season Starts' : instagramState.title;
+    if (instagramState.mode === CUSTOM_MODE && previousMode !== CUSTOM_MODE) { instagramState.showTitle = true; instagramState.showDate = false; instagramState.showTopMeta = false; updateHeaderVisibilityControls(); }
     return loadSelectedPeriod();
   }
 
@@ -1579,7 +1786,8 @@
 
   function setInstagramTitle(value) {
     const title = String(value || '').trimStart().slice(0, 42);
-    if (instagramState.mode === SEASON_MODE) instagramState.seasonTitle = title;
+    if (instagramState.mode === CUSTOM_MODE) { instagramState.customTitle = title || 'Custom races'; savePostDraft(); }
+    else if (instagramState.mode === SEASON_MODE) instagramState.seasonTitle = title;
     else instagramState.title = title || 'Upcoming races';
     renderSlide();
   }
@@ -1616,6 +1824,7 @@
   }
 
   async function openInstagramGenerator() {
+    loadPostDraft();
     instagramState.logoScales = loadLogoScales();
     instagramState.controlTab = 'sessions';
     instagramState.weekend = weekendRangeFor();
@@ -1678,6 +1887,7 @@
   }
 
   function toggleInstagramSession(uid, enabled) {
+    if (instagramState.mode === CUSTOM_MODE) { if (enabled) instagramState.customSelected.add(uid); else instagramState.customSelected.delete(uid); savePostDraft(); loadCustomPost(); return; }
     if (instagramState.mode === SEASON_MODE) {
       const item = instagramState.displayItems.find(item => item.uid === uid);
       if (!item) return;
@@ -1766,7 +1976,7 @@
         const canvas = document.getElementById('instagramCanvas');
         if (canvas.width !== WIDTH || canvas.height !== HEIGHT) throw new Error('Exportformaat is niet 1080 × 1350');
         const blob = await canvasBlob(canvas);
-        const post = instagramState.mode === SEASON_MODE
+        const post = instagramState.mode === CUSTOM_MODE ? 'custom-' + (instagramState.customTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'post') : instagramState.mode === SEASON_MODE
           ? `season-starts-${instagramState.seasonYear}`
           : `week-${isoWeek(instagramState.slides[index]?.groups[0]?.dayKey || instagramState.weekend.start)}`;
         files.push(new File([blob], `raceday-${post}-${String(index + 1).padStart(2, '0')}.png`, { type: 'image/png' }));
@@ -1786,6 +1996,10 @@
     }
   }
 
+  window.addInstagramCustomSelection = addInstagramCustomSelection;
+  window.filterInstagramCustomEvents = filterInstagramCustomEvents;
+  window.saveInstagramEvent = saveInstagramEvent;
+  window.resetInstagramEvent = resetInstagramEvent;
   window.openInstagramGenerator = openInstagramGenerator;
   window.closeInstagramGenerator = closeInstagramGenerator;
   window.toggleInstagramSession = toggleInstagramSession;
@@ -1819,6 +2033,6 @@
     collectWeekendSessions, buildSlides, buildOverviewItems, sessionInstant, sessionEndDateKey, localTimeInfo, localDateKey, sessionLabel,
     eventTimeZone, displayTimeZone, sessionTitle, timeZoneText, contentBottom, scheduleTop,
     weekendsForMonth, buildOverviewSlides, isoWeek, weekendRangeFor, renderSlide, contentTop, maxSessionsPerSlide, selectedSeriesOrder,
-    state: instagramState, WIDTH, HEIGHT,
+    customEventCatalog, postEventKey, postEventPresentation, state: instagramState, WIDTH, HEIGHT,
   };
 })();

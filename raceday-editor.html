@@ -1027,7 +1027,7 @@
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
-<link rel="stylesheet" href="instagram-generator.css?v=event-names-1">
+<link rel="stylesheet" href="instagram-generator.css?v=custom-posts-1">
 <link rel="stylesheet" href="editor-ux.css?v=20261001-1">
 <link rel="stylesheet" href="dashboard-design.css?v=20261001-3">
 <link rel="stylesheet" href="editor-links.css?v=20260930-1">
@@ -1519,10 +1519,35 @@
             <option value="overview">Weekendoverzicht zonder tijden</option>
             <option value="monthOverview">Maandoverzicht zonder tijden</option>
             <option value="seasonStarts">Season Starts</option>
+            <option value="custom">Custom post – eigen raceselectie</option>
           </select>
           <div id="instagramSeasonControls" class="instagram-picker-group" hidden>
             <label for="instagramSeasonYear">Kies een seizoen</label>
             <select id="instagramSeasonYear" onchange="setInstagramSeasonYear(this.value)"></select>
+          </div>
+          <div id="instagramCustomControls" class="instagram-picker-group instagram-custom-controls" hidden>
+            <label for="instagramCustomYear">Zoek races in</label>
+            <select id="instagramCustomYear" onchange="filterInstagramCustomEvents('year', this.value)"></select>
+            <input id="instagramCustomSearch" type="search" aria-label="Zoek op event, serie of circuit" placeholder="Zoek event, serie of circuit…" oninput="filterInstagramCustomEvents('search', this.value)">
+            <select id="instagramCustomEvent" aria-label="Beschikbare races"></select>
+            <button id="instagramCustomAdd" type="button" class="btn btn-ghost btn-sm" onclick="addInstagramCustomSelection()">+ Race toevoegen</button>
+            <details class="instagram-event-editor instagram-new-event">
+              <summary>+ Eigen event maken</summary>
+              <form onsubmit="saveInstagramEvent(event, this)">
+                <label>Eventnaam<input name="eventName" required maxlength="120" placeholder="Bijv. 24 Hours of Nürburgring"></label>
+                <label>Serie<input name="seriesName" required maxlength="80"></label>
+                <label>Circuit / locatie<input name="circuitName" maxlength="120"></label>
+                <label>Landcode (bijv. DE)<input name="countryCode" pattern="[A-Za-z]{2}" maxlength="2"></label>
+                <div class="instagram-event-dates">
+                  <label>Startdatum<input name="eventStart" type="date" required></label>
+                  <label>Einddatum<input name="eventEnd" type="date"></label>
+                </div>
+                <label>Eventafbeelding / logo<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+                <button type="submit" class="btn btn-primary btn-sm">Event toevoegen</button>
+                <small class="instagram-event-feedback" role="status"></small>
+              </form>
+            </details>
+            <small>Eigen events en aanpassingen worden alleen in deze browser voor Instagram-posts opgeslagen.</small>
           </div>
           <label for="instagramMonth">Kies een maand</label>
           <input id="instagramMonth" type="month" onchange="setInstagramMonth(this.value)">
@@ -5307,7 +5332,7 @@ if (state.github.token && state.github.repo) {
 </script>
 <script src="instagram-assets/flag-bundle.js?v=20260826-2"></script>
 <script src="instagram-assets/timezone-bundle.js?v=20261010-1"></script>
-<script src="instagram-generator.js?v=event-names-1"></script>
+<script src="instagram-generator.js?v=custom-posts-1"></script>
 <script src="statistics.js?v=20261001-2"></script>
 </body>
 </html>
