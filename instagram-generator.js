@@ -79,7 +79,7 @@
     seasonYear: '', seasonEvents: new Map(), seasonChoices: new Map(), seasonTitle: '',
     dateBadgeSize: 100, dateTextSize: 22,
     customTitle: 'Season highlights', customYear: '', customItems: [], customSelected: new Set(),
-    customEvents: [], eventEdits: {}, customSearch: '',
+    customEvents: [], eventEdits: {}, customSearch: '', customLogoScales: {}, monthLayout: 'weekly',
     headerLogoScale: 1, showRowLogos: true, titleDateSpacing: 30,
   };
 
@@ -91,6 +91,8 @@
       instagramState.eventEdits = draft.edits && typeof draft.edits === 'object' ? draft.edits : {};
       instagramState.customSelected = new Set(draft.selected || []);
       instagramState.customTitle = draft.title || 'Season highlights';
+      instagramState.customLogoScales = draft.customLogoScales && typeof draft.customLogoScales === 'object' ? draft.customLogoScales : {};
+      instagramState.monthLayout = draft.monthLayout === 'continuous' ? 'continuous' : 'weekly';
     } catch (_) { /* A missing or invalid draft must not prevent opening the generator. */ }
   }
 
@@ -98,6 +100,7 @@
     try {
       localStorage.setItem(POST_DRAFT_KEY, JSON.stringify({
         events: instagramState.customEvents, edits: instagramState.eventEdits,
+        customLogoScales: instagramState.customLogoScales, monthLayout: instagramState.monthLayout,
         selected: [...instagramState.customSelected], title: instagramState.customTitle,
       }));
     } catch (_) {
@@ -110,10 +113,27 @@
       : JSON.stringify([item.seriesId, item.round?.seasonId || '', item.round?.raceName || item.eventName, item.round?.circuitName || '', item.round?.sessions?.map(rawSessionDate).filter(Boolean).sort()[0] || '']);
   }
 
+  function customLogoScaleFor(item) {
+    const value = Number(instagramState.customLogoScales[postEventKey(item)]);
+    return Number.isFinite(value) && value >= .25 && value <= 1.25 ? value : 1;
+  }
+
   function postEventPresentation(item) {
     const changes = instagramState.eventEdits[postEventKey(item)];
     if (!changes) return item;
     const updated = { ...item, originalItem: item, ...changes };
+    // Older drafts stored the automatically calculated start/end even when only
+    // a name or logo was edited. Recover stale start-only date ranges without
+    // discarding the other presentation changes.
+    const rawDates = changes.dateOverride == null
+      ? (item.round?.sessions || []).filter(session => !sessionIsCancelled(session)).map(rawSessionDate).filter(Boolean).sort()
+      : [];
+    const legacyAutomatic = changes.dateOverride == null && rawDates.length &&
+      changes.eventStart === rawDates[0] && changes.eventEnd === rawDates.at(-1);
+    if (changes.dateOverride === false || legacyAutomatic) {
+      updated.eventStart = item.eventStart;
+      updated.eventEnd = item.eventEnd;
+    }
     updated.dateRange = formatCompactDateRange(updated.eventStart, updated.eventEnd);
     return updated;
   }
@@ -256,6 +276,9 @@
       picker.value = instagramState.weekend.start;
     }
     const isMonth = instagramState.mode === 'monthOverview';
+    document.getElementById('instagramMonthLayoutControls')?.toggleAttribute('hidden', !isMonth);
+    const monthLayout = document.getElementById('instagramMonthLayout');
+    if (monthLayout) monthLayout.value = instagramState.monthLayout;
     const isSeason = instagramState.mode === SEASON_MODE;
     const custom = instagramState.mode === CUSTOM_MODE;
     document.getElementById('instagramCustomControls')?.toggleAttribute('hidden', !custom);
@@ -264,7 +287,7 @@
     document.getElementById('instagramWeekendControls')?.toggleAttribute('hidden', isMonth || isSeason || custom);
     document.getElementById('instagramSeasonControls')?.toggleAttribute('hidden', !isSeason);
     const metaButton = document.getElementById('instagramTopMetaVisibility');
-    if (metaButton) metaButton.textContent = custom ? 'Paginanummer' : isSeason ? 'Seizoen + pagina' : 'Raceweek + pagina';
+    if (metaButton) metaButton.textContent = custom ? 'Paginanummer' : isSeason ? 'Seizoen + pagina' : isMonth && instagramState.monthLayout === 'continuous' ? 'Maand + pagina' : 'Raceweek + pagina';
     const list = document.getElementById('instagramWeekList');
     if (list) {
       list.hidden = !isMonth;
@@ -321,14 +344,7 @@
       const items = rounds.flatMap((round, index) => {
         if (round.cancelled || round.canceled) return [];
         const sessions = (round.sessions || []).filter(session => !sessionIsCancelled(session));
-        const dates = (instagramState.mode === CUSTOM_MODE ? sessions.flatMap(session => {
-          const zone = displayTimeZone(round, series.id);
-          const instant = sessionInstant(session, series.id);
-          const start = instant ? localDateKey(instant, zone) : rawSessionDate(session);
-          const longRace = ['race', 'featureRace', 'sprintRace'].includes(session.kind) && Number(session.durationMinutes) > 300;
-          const finish = longRace ? sessionEndDateKey(session, series.id, zone) : null;
-          return [start, finish];
-        }) : sessions.map(rawSessionDate)).filter(Boolean).sort();
+        const dates = eventDateKeys(sessions, series.id, displayTimeZone(round, series.id));
         if (!dates.length) return [];
         const eventStart = dates[0], eventEnd = dates.at(-1);
         return [postEventPresentation({
@@ -421,6 +437,15 @@
     loadSelectedPeriod();
   }
 
+  function setInstagramMonthLayout(layout) {
+    if (!['weekly', 'continuous'].includes(layout)) return;
+    instagramState.monthLayout = layout;
+    instagramState.slideIndex = 0;
+    savePostDraft();
+    renderWeekControls();
+    rebuildSlides();
+  }
+
   function toggleInstagramWeek(start, checked) {
     if (checked) instagramState.selectedWeeks.add(start);
     else instagramState.selectedWeeks.delete(start);
@@ -496,11 +521,26 @@
       : instagramState.timeZone;
   }
 
-  function sessionEndDateKey(session, seriesId, timeZone = DISPLAY_ZONE) {
-    const instant = sessionInstant(session, seriesId);
+  function sessionEndDateKey(session, seriesId, timeZone = DISPLAY_ZONE, instant = sessionInstant(session, seriesId)) {
     const duration = Number(session?.durationMinutes);
-    if (!instant || !Number.isFinite(duration) || duration <= 0) return null;
-    return localDateKey(new Date(instant.getTime() + duration * 60000), timeZone);
+    if (!Number.isFinite(duration) || duration <= 0) return null;
+    if (instant) {
+      const finish = new Date(instant.getTime() + duration * 60000);
+      return Number.isNaN(finish.getTime()) ? null : localDateKey(finish, timeZone);
+    }
+    // A missing start time cannot establish a precise finish date. However,
+    // every complete 24-hour duration necessarily adds at least one date.
+    const date = rawSessionDate(session);
+    return date && duration >= 1440 ? addUtcDays(date, Math.floor(duration / 1440)) : null;
+  }
+
+  function eventDateKeys(sessions, seriesId, timeZone) {
+    return sessions.filter(session => !sessionIsCancelled(session)).flatMap(session => {
+      const instant = sessionInstant(session, seriesId);
+      const start = instant ? localDateKey(instant, timeZone) : rawSessionDate(session);
+      const end = sessionEndDateKey(session, seriesId, timeZone, instant);
+      return [start, end];
+    }).filter(Boolean).sort();
   }
 
   function localDateKey(date, timeZone = DISPLAY_ZONE) {
@@ -533,15 +573,7 @@
     (state.series || []).forEach(series => {
       (state.data[series.id] || []).forEach((round, roundIndex) => {
         const timeZone = displayTimeZone(round, series.id);
-        const roundDayKeys = (round.sessions || []).flatMap(roundSession => {
-          const roundInstant = sessionInstant(roundSession, series.id);
-          const startDay = roundInstant ? localDateKey(roundInstant, timeZone) : rawSessionDate(roundSession);
-          // Only long races extend the overview to their finishing day.
-          const isLongRace = ['race', 'featureRace', 'sprintRace'].includes(roundSession.kind)
-            && Number(roundSession.durationMinutes) > 300;
-          const endDay = isLongRace ? sessionEndDateKey(roundSession, series.id, timeZone) : null;
-          return endDay && endDay !== startDay ? [startDay, endDay] : [startDay];
-        }).filter(Boolean).sort();
+        const roundDayKeys = eventDateKeys(round.sessions || [], series.id, timeZone);
         const eventStart = roundDayKeys[0] || weekend.start;
         const eventEnd = roundDayKeys[roundDayKeys.length - 1] || eventStart;
         (round.sessions || []).forEach((session, sessionIndex) => {
@@ -707,6 +739,37 @@
       }], count: Math.min(capacity, items.length - index) });
     }
     return slides;
+  }
+
+  function monthlyContinuous() {
+    return instagramState.mode === 'monthOverview' && instagramState.monthLayout === 'continuous';
+  }
+
+  function monthRange(month = instagramState.month) {
+    const start = month + '-01';
+    const [year, monthNumber] = month.split('-').map(Number);
+    const end = new Date(Date.UTC(year, monthNumber, 0, 12)).toISOString().slice(0, 10);
+    return { start, end };
+  }
+
+  function monthHeading(month = instagramState.month) {
+    return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-01T12:00:00Z'));
+  }
+
+  function buildMonthlyOverviewSlides(selected) {
+    if (instagramState.monthLayout !== 'continuous') {
+      return instagramState.weekends.filter(week => instagramState.selectedWeeks.has(week.start))
+        .flatMap(week => buildOverviewSlides(selected.filter(item => item.weekStart === week.start), week));
+    }
+    // Endurance or rally events spanning multiple weekends should only appear once.
+    const seen = new Set();
+    const events = selected.filter(item => {
+      const key = item.eventUid || item.uid;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return buildOverviewSlides(events, monthRange());
   }
 
   // ── Local logo and flag resolution ────────────────────────────────────────
@@ -920,7 +983,7 @@
     }
     if (instagramState.showTopMeta) {
       ctx.fillStyle = '#ff3045'; ctx.font = '650 18px Inter, sans-serif'; ctx.textAlign = 'right';
-      if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(season ? instagramState.seasonYear : `Race week ${isoWeek(headerRange.start)}`, 1008, 81);
+      if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(season ? instagramState.seasonYear : monthlyContinuous() ? monthHeading() : `Race week ${isoWeek(headerRange.start)}`, 1008, 81);
       if (totalSlides > 1) {
         ctx.fillStyle = '#7f7f87'; ctx.font = '550 16px Inter, sans-serif';
         ctx.fillText(`${slideNumber} of ${totalSlides}`, 1008, 111);
@@ -939,7 +1002,7 @@
     if (instagramState.showTitle) ctx.fillText(truncateText(ctx, postTitle, 720), titleX, 185 - compactOffset);
     if (instagramState.showDate) {
       ctx.fillStyle = '#a6a6ad'; ctx.font = '500 22px Inter, sans-serif';
-      ctx.fillText(season ? instagramState.seasonYear : formatHeaderDates(headerRange), titleX, 226 - compactOffset);
+      ctx.fillText(season ? instagramState.seasonYear : monthlyContinuous() ? monthHeading() : formatHeaderDates(headerRange), titleX, 226 - compactOffset);
     }
     ctx.fillStyle = 'rgba(255,255,255,.09)'; ctx.fillRect(68, headerDividerY(), 944, 1);
   }
@@ -966,7 +1029,7 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width, height); ctx.clip();
     if (image && config.custom) {
-      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight) * logoScaleFor(item.seriesId);
+      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight) * customLogoScaleFor(item) / 1.25;
       const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
       ctx.drawImage(image, x + (width-w)/2, y + (height-h)/2, w, h);
     } else if (image) {
@@ -989,7 +1052,9 @@
     const x = 52, width = 976;
     const rowX = x + 20, rowWidth = width - 40;
     fillRoundRect(ctx, rowX, y + 6, rowWidth, rowHeight - 12, PANEL_RADIUS, '#202023');
-    const logoW = 122, logoH = 60, logoX = rowX + 20, logoY = y + (rowHeight - logoH) / 2;
+    // Custom images can use the full safe logo area, without touching the event text.
+    const logoW = item.image ? 142 : 122, logoH = item.image ? rowHeight - 24 : 60;
+    const logoX = rowX + (item.image ? 10 : 20), logoY = y + (rowHeight - logoH) / 2;
     if (instagramState.showRowLogos) drawLogo(ctx, item, logoX, logoY, logoW, logoH);
     const copyX = rowX + (instagramState.showRowLogos ? 162 : 20);
     const extraCopyWidth = instagramState.showRowLogos ? 0 : 142;
@@ -1067,7 +1132,7 @@
   function eventLogoSize(item) {
     const config = item ? logoConfigFor(item) : null;
     const image = config ? instagramState.images.get(config.src) : null;
-    const multiplier = instagramState.headerLogoScale;
+    const multiplier = Math.min(2, instagramState.headerLogoScale * (config?.custom ? customLogoScaleFor(item) : 1));
     if (!image) return { width: 132 * multiplier, height: 76 * multiplier };
     const bounds = inkBounds(image);
     const scale = Math.min(132 / bounds.width, 76 / bounds.height) * multiplier;
@@ -1199,7 +1264,7 @@
     ctx.fillText(truncateText(ctx, dayLabel, contentWidth - 20), headingX, headingY);
     const dateX = group.overview ? contentX + contentWidth : headingX + ctx.measureText(dayLabel).width + 20;
     ctx.fillStyle = '#929299'; ctx.font = '550 20px Inter, sans-serif'; ctx.textAlign = group.overview ? 'right' : 'left';
-    if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(group.overview ? (season ? instagramState.seasonYear : `Week ${isoWeek(group.dayKey)}`) : heading.date.toUpperCase(), dateX, headingY);
+    if (instagramState.mode !== CUSTOM_MODE) ctx.fillText(group.overview ? (season ? instagramState.seasonYear : monthlyContinuous() ? instagramState.month.slice(0, 4) : `Week ${isoWeek(group.dayKey)}`) : heading.date.toUpperCase(), dateX, headingY);
     if (!group.overview && showsTimes() && instagramState.timeZonePlacement === 'groups') drawTimeZoneBadge(ctx, group.items, contentX + contentWidth, headingY);
     let rowY = y + headerHeight;
     group.items.forEach(item => { drawSessionRow(ctx, item, rowY, rowHeight); rowY += rowHeight; });
@@ -1325,7 +1390,25 @@
     const list = document.getElementById('instagramLogoScaleList');
     if (!list) return;
     const names = new Map(instagramState.allSessions.map(item => [item.seriesId, item.seriesName]));
-    list.innerHTML = instagramState.seriesOrder.filter(id => names.has(id)).map(id => {
+    const events = [...new Map(instagramState.displayItems.filter(item => item.image &&
+      instagramState.selectedIds.has(item.uid) && (instagramState.mode !== 'monthOverview' || instagramState.selectedWeeks.has(item.weekStart)))
+      .map(item => [postEventKey(item), item])).values()];
+    const customControls = events.map(item => {
+      const percent = Math.round(customLogoScaleFor(item) * 100);
+      return `<div class="instagram-logo-scale-item" data-event-uid="${esc(item.uid)}">
+        <div class="instagram-logo-scale-title">
+          <strong>${esc(item.eventName)}</strong><output>${percent}%</output>
+        </div>
+        <div class="instagram-custom-logo-preview"><img src="${esc(item.image)}" alt=""><span>${esc(item.seriesName)}</span></div>
+        <div class="instagram-logo-scale-control">
+          <input type="range" min="25" max="125" step="5" value="${percent}" aria-label="Logogrootte ${esc(item.eventName)}"
+            oninput="setInstagramCustomLogoScale(this.closest('[data-event-uid]').dataset.eventUid, this.value, this)" onchange="saveInstagramCustomLogoScales()">
+          <button type="button" title="Herstel naar 100%" aria-label="Herstel formaat ${esc(item.eventName)}" onclick="resetInstagramCustomLogoScale(this.closest('[data-event-uid]').dataset.eventUid)">↺</button>
+        </div>
+      </div>`;
+    }).join('');
+    const standardIds = new Set([...instagramState.allSessions, ...instagramState.displayItems].filter(item => !item.image).map(item => item.seriesId));
+    const seriesControls = instagramState.seriesOrder.filter(id => names.has(id) && standardIds.has(id)).map(id => {
       const scalePercent = Math.round(logoScaleFor(id) * 100);
       return `<div class="instagram-logo-scale-item" data-series-id="${esc(id)}">
         <div class="instagram-logo-scale-title">
@@ -1339,6 +1422,27 @@
         </div>
       </div>`;
     }).join('');
+    list.innerHTML = (customControls ? '<div class="instagram-logo-section-label">Eigen afbeeldingen per event</div>' + customControls : '') +
+      (seriesControls ? '<div class="instagram-logo-section-label">Standaardlogo’s per serie</div>' + seriesControls : '');
+  }
+
+  function setInstagramCustomLogoScale(uid, percent, input) {
+    const item = instagramState.displayItems.find(row => row.uid === uid && row.image);
+    const value = Number(percent);
+    if (!item || !Number.isFinite(value)) return;
+    const scale = Math.max(.25, Math.min(1.25, value / 100));
+    const key = postEventKey(item);
+    if (scale === 1) delete instagramState.customLogoScales[key];
+    else instagramState.customLogoScales[key] = scale;
+    const output = input?.closest('.instagram-logo-scale-item')?.querySelector('output');
+    if (output) output.value = Math.round(scale * 100) + '%';
+    rebuildSlides();
+  }
+
+  function resetInstagramCustomLogoScale(uid) {
+    setInstagramCustomLogoScale(uid, 100);
+    savePostDraft();
+    renderLogoScaleControls();
   }
 
   function applySeriesOrderChange() {
@@ -1379,6 +1483,7 @@
   function setInstagramControlTab(tab) {
     instagramState.controlTab = tab === 'logos' ? 'logos' : 'sessions';
     const showLogos = instagramState.controlTab === 'logos';
+    if (showLogos) renderLogoScaleControls();
     document.getElementById('instagramSessionsPanel')?.classList.toggle('active', !showLogos);
     document.getElementById('instagramLogosPanel')?.classList.toggle('active', showLogos);
     const sessionsTab = document.getElementById('instagramSessionsTab');
@@ -1458,6 +1563,7 @@
       </div>
       <label>Eventafbeelding / logo<input name="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
       ${item.image ? '<span class="instagram-custom-image"><img alt="Huidige afbeelding" src="' + esc(item.image) + '"><label><input type="checkbox" name="resetImage"> Standaardlogo herstellen</label></span>' : ''}
+      <small>Pas het afbeeldingsformaat na het opslaan aan via Logoformaten.</small>
     `;
   }
 
@@ -1511,6 +1617,7 @@
       Object.assign(changes, { eventStart, eventEnd, image: values.has('resetImage') ? '' : item?.image || '' });
       const file = values.get('image');
       if (file?.size) changes.image = await resizedEventImage(file);
+      if (item && !changes.image) delete instagramState.customLogoScales[postEventKey(item)];
       if (creating) {
         const id = 'local-' + (crypto.randomUUID?.() || Date.now().toString(36));
         const matched = (state.series || []).find(series => series.name?.toLowerCase() === changes.seriesName.toLowerCase());
@@ -1522,6 +1629,8 @@
         const entry = instagramState.customEvents.find(entry => entry.id === item.round.id);
         Object.assign(entry, changes);
       } else {
+        const original = item.originalItem || item;
+        changes.dateOverride = eventStart !== original.eventStart || eventEnd !== original.eventEnd;
         instagramState.eventEdits[postEventKey(item)] = changes;
         instagramState.eventNames.delete(item.round);
       }
@@ -1541,6 +1650,7 @@
       delete instagramState.eventEdits[postEventKey(item)];
       instagramState.eventNames.delete(item.round);
     }
+    delete instagramState.customLogoScales[postEventKey(item)];
     savePostDraft(); loadSelectedPeriod(true);
   }
 
@@ -1593,13 +1703,14 @@
     const selected = orderedItems(instagramState.displayItems.filter(item => instagramState.selectedIds.has(item.uid) && (instagramState.mode !== 'monthOverview' || instagramState.selectedWeeks.has(item.weekStart))));
     const customRange = instagramState.mode === CUSTOM_MODE && selected.length ? { start: selected.map(item => item.eventStart).sort()[0], end: selected.map(item => item.eventEnd).sort().at(-1) } : instagramState.weekend;
     instagramState.slides = instagramState.mode === CUSTOM_MODE ? buildOverviewSlides(selected, customRange) : instagramState.mode === 'monthOverview'
-      ? instagramState.weekends.filter(week => instagramState.selectedWeeks.has(week.start)).flatMap(week => buildOverviewSlides(selected.filter(item => item.weekStart === week.start), week))
+      ? buildMonthlyOverviewSlides(selected)
       : OVERVIEW_MODES.includes(instagramState.mode) ? buildOverviewSlides(selected) : buildSlides(selected);
     instagramState.slideIndex = Math.min(instagramState.slideIndex, Math.max(0, instagramState.slides.length - 1));
     rebuildWarnings(); renderSlide();
     const selectedLabel = document.getElementById('instagramSelectionSummary');
     const noun = instagramState.mode === SEASON_MODE ? 'series' : OVERVIEW_MODES.includes(instagramState.mode) ? 'events' : 'sessies';
-    if (selectedLabel) selectedLabel.textContent = `${selected.length} van ${instagramState.displayItems.length} ${noun} geselecteerd · ${Math.max(1, instagramState.slides.length)} slide${instagramState.slides.length === 1 ? '' : 's'}`;
+    const count = monthlyContinuous() ? instagramState.slides.reduce((total, slide) => total + slide.count, 0) : selected.length;
+    if (selectedLabel) selectedLabel.textContent = `${monthlyContinuous() ? count + ' unieke events' : selected.length + ' van ' + instagramState.displayItems.length + ' ' + noun + ' geselecteerd'} · ${Math.max(1, instagramState.slides.length)} slide${instagramState.slides.length === 1 ? '' : 's'}`;
   }
 
   function refreshDisplayItems() {
@@ -1894,6 +2005,7 @@
       instagramState.seasonChoices.get(instagramState.seasonYear).get(item.seriesId).enabled = enabled;
     }
     if (enabled) instagramState.selectedIds.add(uid); else instagramState.selectedIds.delete(uid);
+    renderLogoScaleControls();
     renderSeriesOrder();
     rebuildSlides();
   }
@@ -1978,7 +2090,7 @@
         const blob = await canvasBlob(canvas);
         const post = instagramState.mode === CUSTOM_MODE ? 'custom-' + (instagramState.customTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'post') : instagramState.mode === SEASON_MODE
           ? `season-starts-${instagramState.seasonYear}`
-          : `week-${isoWeek(instagramState.slides[index]?.groups[0]?.dayKey || instagramState.weekend.start)}`;
+          : monthlyContinuous() ? `month-${instagramState.month}` : `week-${isoWeek(instagramState.slides[index]?.groups[0]?.dayKey || instagramState.weekend.start)}`;
         files.push(new File([blob], `raceday-${post}-${String(index + 1).padStart(2, '0')}.png`, { type: 'image/png' }));
       }
       if (window.matchMedia('(max-width: 900px), (pointer: coarse)').matches) {
@@ -1996,6 +2108,9 @@
     }
   }
 
+  window.setInstagramCustomLogoScale = setInstagramCustomLogoScale;
+  window.resetInstagramCustomLogoScale = resetInstagramCustomLogoScale;
+  window.saveInstagramCustomLogoScales = savePostDraft;
   window.addInstagramCustomSelection = addInstagramCustomSelection;
   window.filterInstagramCustomEvents = filterInstagramCustomEvents;
   window.saveInstagramEvent = saveInstagramEvent;
@@ -2015,6 +2130,7 @@
   window.setInstagramEventName = setInstagramEventName;
   window.setInstagramSeasonOpener = setInstagramSeasonOpener;
   window.setInstagramMonth = setInstagramMonth;
+  window.setInstagramMonthLayout = setInstagramMonthLayout;
   window.setInstagramWeekend = setInstagramWeekend;
   window.toggleInstagramWeek = toggleInstagramWeek;
   window.setInstagramDay = setInstagramDay;
@@ -2030,9 +2146,9 @@
   window.navigateInstagramSlide = navigateInstagramSlide;
   window.downloadInstagramPng = downloadInstagramPng;
   window.RaceDayInstagram = {
-    collectWeekendSessions, buildSlides, buildOverviewItems, sessionInstant, sessionEndDateKey, localTimeInfo, localDateKey, sessionLabel,
+    collectWeekendSessions, collectSeasonEvents, eventDateKeys, buildSlides, buildOverviewItems, sessionInstant, sessionEndDateKey, localTimeInfo, localDateKey, sessionLabel,
     eventTimeZone, displayTimeZone, sessionTitle, timeZoneText, contentBottom, scheduleTop,
-    weekendsForMonth, buildOverviewSlides, isoWeek, weekendRangeFor, renderSlide, contentTop, maxSessionsPerSlide, selectedSeriesOrder,
-    customEventCatalog, postEventKey, postEventPresentation, state: instagramState, WIDTH, HEIGHT,
+    weekendsForMonth, buildOverviewSlides, buildMonthlyOverviewSlides, isoWeek, weekendRangeFor, renderSlide, contentTop, maxSessionsPerSlide, selectedSeriesOrder,
+    customEventCatalog, postEventKey, postEventPresentation, customLogoScaleFor, state: instagramState, WIDTH, HEIGHT,
   };
 })();

@@ -1027,7 +1027,7 @@
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
-<link rel="stylesheet" href="instagram-generator.css?v=custom-posts-1">
+<link rel="stylesheet" href="instagram-generator.css?v=custom-posts-4">
 <link rel="stylesheet" href="editor-ux.css?v=20261001-1">
 <link rel="stylesheet" href="dashboard-design.css?v=20261001-3">
 <link rel="stylesheet" href="editor-links.css?v=20260930-1">
@@ -1615,6 +1615,13 @@
               <output id="instagramDateTextSizeValue" for="instagramDateTextSize">22 px</output>
             </div>
           </div>
+          <div id="instagramMonthLayoutControls" class="instagram-picker-group" hidden>
+            <label for="instagramMonthLayout">Verdeling over slides</label>
+            <select id="instagramMonthLayout" onchange="setInstagramMonthLayout(this.value)">
+              <option value="weekly">Elke week apart</option>
+              <option value="continuous">Doorlopend maandoverzicht</option>
+            </select>
+          </div>
           <div id="instagramWeekList" role="group" aria-label="Weken in de export" hidden></div>
           <label class="instagram-day-picker" id="instagramDayPicker" for="instagramDay">Kies een dag</label>
           <select class="instagram-day-picker" id="instagramDay" onchange="setInstagramDay(this.value)"></select>
@@ -1637,7 +1644,7 @@
         <div class="instagram-control-panel" id="instagramLogosPanel">
           <div class="instagram-logo-settings-header">
             <strong>Logoformaten</strong>
-            <span>Pas alleen het logo aan; de indeling blijft vast.</span>
+            <span>Stel standaardlogo’s per serie en eigen afbeeldingen per event in.</span>
           </div>
           <div class="instagram-logo-scale-list" id="instagramLogoScaleList"></div>
         </div>
@@ -5332,7 +5339,7 @@ if (state.github.token && state.github.repo) {
 </script>
 <script src="instagram-assets/flag-bundle.js?v=20260826-2"></script>
 <script src="instagram-assets/timezone-bundle.js?v=20261010-1"></script>
-<script src="instagram-generator.js?v=custom-posts-1"></script>
+<script src="instagram-generator.js?v=custom-posts-4"></script>
 <script src="statistics.js?v=20261001-2"></script>
 </body>
 </html>
